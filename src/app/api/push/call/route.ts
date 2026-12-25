@@ -75,9 +75,11 @@ export async function POST(req: Request) {
   }
 
   let body: {
+    type?: "incoming_call" | "chat_message";
     targetUserId?: string;
     targetPhone?: string;
     callerName?: string;
+    messageText?: string;
     sessionCode?: string;
     callerPeerId?: string;
   };
@@ -125,6 +127,7 @@ export async function POST(req: Request) {
 
     const results = await Promise.all(
       tokens.map(async ({ token }) => {
+        const pushType = body.type === "chat_message" ? "chat_message" : "incoming_call";
         const res = await fetch(fcmUrl, {
           method: "POST",
           headers: {
@@ -134,23 +137,16 @@ export async function POST(req: Request) {
           body: JSON.stringify({
             message: {
               token,
+              // High-priority data-only payload guarantees VocaBridgeMessagingService.onMessageReceived()
+              // runs even when the app is killed, rendering WhatsApp-style Answer/Decline or message alerts.
               android: {
                 priority: "high",
-                ttl: "30s",
-                notification: {
-                  channel_id: "vocabridge_calls",
-                  title: "Incoming VocaBridge Call",
-                  body: body.callerName
-                    ? `${body.callerName} is calling you`
-                    : "Tap to answer your VocaBridge call",
-                  sound: "default",
-                  notification_priority: "PRIORITY_MAX",
-                  visibility: "PUBLIC",
-                },
+                ttl: pushType === "chat_message" ? "3600s" : "30s",
               },
               data: {
-                type: "incoming_call",
+                type: pushType,
                 callerName: body.callerName ?? "VocaBridge Caller",
+                messageText: (body.messageText ?? "").slice(0, 240),
                 sessionCode: body.sessionCode ?? "",
                 callerPeerId: body.callerPeerId ?? "",
               },

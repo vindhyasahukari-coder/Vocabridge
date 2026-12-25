@@ -16,13 +16,14 @@ import com.google.firebase.messaging.RemoteMessage;
 import java.util.Map;
 
 /**
- * Handles Firebase Cloud Messaging (FCM v1) incoming-call wake-up pushes so
- * VocaBridge rings with a WhatsApp-style high-priority notification even when
- * the app is closed or running in the background.
+ * Handles Firebase Cloud Messaging (FCM v1) high-priority data payloads so
+ * VocaBridge shows WhatsApp-style call & message notifications even when the
+ * app is closed or killed in the background.
  */
 public class VocaBridgeMessagingService extends FirebaseMessagingService {
 
     public static final String CHANNEL_ID = "vocabridge_calls";
+    public static final String MSG_CHANNEL_ID = "vocabridge_messages";
     public static final String PREFS_NAME = "vb_push_prefs";
     public static final String KEY_FCM_TOKEN = "fcm_token";
     public static final int CALL_NOTIFICATION_ID = 9001;
@@ -31,29 +32,40 @@ public class VocaBridgeMessagingService extends FirebaseMessagingService {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        NotificationChannel existing = nm.getNotificationChannel(CHANNEL_ID);
-        if (existing != null) return;
 
-        NotificationChannel channel = new NotificationChannel(
-            CHANNEL_ID,
-            "Incoming VocaBridge Calls",
-            NotificationManager.IMPORTANCE_HIGH
-        );
-        channel.setDescription("High-priority alerts for incoming VocaBridge voice calls");
-        channel.enableVibration(true);
-        channel.setVibrationPattern(new long[]{0, 600, 400, 600, 400, 600});
-        channel.setLockscreenVisibility(NotificationCompat.VISIBILITY_PUBLIC);
+        if (nm.getNotificationChannel(CHANNEL_ID) == null) {
+            NotificationChannel callChannel = new NotificationChannel(
+                CHANNEL_ID,
+                "Incoming VocaBridge Calls",
+                NotificationManager.IMPORTANCE_HIGH
+            );
+            callChannel.setDescription("High-priority alerts for incoming VocaBridge voice calls");
+            callChannel.enableVibration(true);
+            callChannel.setVibrationPattern(new long[]{0, 600, 400, 600, 400, 600});
+            callChannel.setLockscreenVisibility(NotificationCompat.VISIBILITY_PUBLIC);
 
-        Uri ringtoneUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
-        if (ringtoneUri != null) {
-            AudioAttributes attrs = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build();
-            channel.setSound(ringtoneUri, attrs);
+            Uri ringtoneUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+            if (ringtoneUri != null) {
+                AudioAttributes attrs = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build();
+                callChannel.setSound(ringtoneUri, attrs);
+            }
+            nm.createNotificationChannel(callChannel);
         }
 
-        nm.createNotificationChannel(channel);
+        if (nm.getNotificationChannel(MSG_CHANNEL_ID) == null) {
+            NotificationChannel msgChannel = new NotificationChannel(
+                MSG_CHANNEL_ID,
+                "VocaBridge Messages",
+                NotificationManager.IMPORTANCE_HIGH
+            );
+            msgChannel.setDescription("Alerts for incoming VocaBridge chat messages");
+            msgChannel.enableVibration(true);
+            msgChannel.setLockscreenVisibility(NotificationCompat.VISIBILITY_PUBLIC);
+            nm.createNotificationChannel(msgChannel);
+        }
     }
 
     @Override
@@ -72,11 +84,40 @@ public class VocaBridgeMessagingService extends FirebaseMessagingService {
         Map<String, String> data = remoteMessage.getData();
         String type = data.getOrDefault("type", "");
         String callerName = data.getOrDefault("callerName", "VocaBridge Caller");
+        String messageText = data.getOrDefault("messageText", "");
         String sessionCode = data.getOrDefault("sessionCode", "");
         String callerPeerId = data.getOrDefault("callerPeerId", "");
 
-        if ("incoming_call".equals(type) || remoteMessage.getNotification() != null) {
+        if ("chat_message".equals(type)) {
+            showMessageNotification(callerName, messageText);
+        } else if ("incoming_call".equals(type) || remoteMessage.getNotification() != null) {
             showIncomingCallNotification(callerName, sessionCode, callerPeerId);
+        }
+    }
+
+    private void showMessageNotification(String senderName, String messageText) {
+        Intent openIntent = new Intent(this, MainActivity.class);
+        openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        PendingIntent pending = PendingIntent.getActivity(this, 201, openIntent, flags);
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, MSG_CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(senderName)
+            .setContentText(messageText.isEmpty() ? "New message on VocaBridge" : messageText)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setContentIntent(pending);
+
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) {
+            nm.notify((int) (System.currentTimeMillis() & 0x7fffffff), builder.build());
         }
     }
 
