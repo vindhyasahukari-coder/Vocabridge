@@ -2,7 +2,26 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Send, Wand2, Volume2, X, ToggleLeft, ToggleRight, ShieldCheck, AlertTriangle, RotateCcw, Trash2, Maximize2 } from "lucide-react";
-import { getSingleWordOptions, type IntentLockAnalysis } from "@/lib/intentLock";
+import {
+  getSingleWordOptions,
+  hasPresetWordOptions,
+  type IntentLockAnalysis,
+  type SingleWordOption,
+} from "@/lib/intentLock";
+
+const WORD_OPTIONS_API = "https://vocabridge-three.vercel.app/api/word-options";
+
+function getWordOptionsEndpoint(): string {
+  if (typeof window !== "undefined") {
+    const win = window as unknown as { VocaBridgeApp?: unknown; VocaBridgePush?: unknown };
+    const isNative = Boolean(win.VocaBridgeApp || win.VocaBridgePush);
+    const isStatic = process.env.NEXT_PUBLIC_STATIC_EXPORT === "true";
+    if (isNative || isStatic || (window.location.protocol === "https:" && window.location.hostname === "localhost")) {
+      return WORD_OPTIONS_API;
+    }
+  }
+  return "/api/word-options";
+}
 
 type Tone = "neutral" | "polite" | "urgent" | "friendly";
 
@@ -62,7 +81,64 @@ export function ComposePanel({
 }: Props) {
   const locale = (lang === "te" || lang === "hi" ? lang : "en") as "en" | "te" | "hi";
   const cl = COMPOSE_LABELS[locale];
-  const singleWordOptions = !expandedText ? getSingleWordOptions(value, lang) : [];
+  const baseSingleWordOptions = !expandedText ? getSingleWordOptions(value, lang) : [];
+  const [aiWordOptions, setAiWordOptions] = useState<{ key: string; options: SingleWordOption[] } | null>(null);
+  const [isLoadingWordOptions, setIsLoadingWordOptions] = useState(false);
+  const wordCacheRef = useRef<Map<string, SingleWordOption[]>>(new Map());
+
+  const trimmedWord = value.trim().replace(/[?.!,]+$/g, "");
+  const isSingleWord =
+    !expandedText &&
+    trimmedWord.length >= 2 &&
+    trimmedWord.split(/\s+/).length === 1 &&
+    !/^\d+$/.test(trimmedWord);
+  const needsAiWordOptions = isSingleWord && !hasPresetWordOptions(trimmedWord);
+  const wordCacheKey = `${locale}:${trimmedWord.toLowerCase()}`;
+
+  useEffect(() => {
+    if (!needsAiWordOptions) {
+      setIsLoadingWordOptions(false);
+      return;
+    }
+    const cached = wordCacheRef.current.get(wordCacheKey);
+    if (cached) {
+      setAiWordOptions({ key: wordCacheKey, options: cached });
+      setIsLoadingWordOptions(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingWordOptions(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(getWordOptionsEndpoint(), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ word: trimmedWord, lang: locale }),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = (await res.json()) as { options?: SingleWordOption[] };
+        if (!cancelled && Array.isArray(data.options) && data.options.length > 0) {
+          wordCacheRef.current.set(wordCacheKey, data.options);
+          setAiWordOptions({ key: wordCacheKey, options: data.options });
+        }
+      } catch {
+        // Offline fallback stays visible seamlessly
+      } finally {
+        if (!cancelled) setIsLoadingWordOptions(false);
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [needsAiWordOptions, wordCacheKey, trimmedWord, locale]);
+
+  const singleWordOptions =
+    needsAiWordOptions && aiWordOptions?.key === wordCacheKey
+      ? aiWordOptions.options
+      : baseSingleWordOptions;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const autoSpeakTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [undoText, setUndoText] = useState<string | null>(null);
@@ -149,9 +225,16 @@ export function ComposePanel({
           className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50/60 dark:bg-teal-950/30 p-2.5 space-y-2"
           aria-label="Quick sentence options for your word"
         >
-          <p className="text-[11px] font-semibold text-teal-800 dark:text-teal-300 px-1">
-            {cl.tapSentence}
-          </p>
+          <div className="flex items-center justify-between gap-2 px-1">
+            <p className="text-[11px] font-semibold text-teal-800 dark:text-teal-300">
+              {cl.tapSentence}
+            </p>
+            {isLoadingWordOptions && (
+              <span className="text-[10px] font-medium text-teal-700/80 dark:text-teal-300/80">
+                Smart AI…
+              </span>
+            )}
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             {singleWordOptions.map((opt) => (
               <button

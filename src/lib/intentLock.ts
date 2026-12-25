@@ -1021,6 +1021,16 @@ const WORD_ALIASES: Record<string, string> = {
   काम: "work",
 };
 
+export function hasPresetWordOptions(input: string): boolean {
+  const clean = input.trim().replace(/[?.!,]+$/g, "");
+  if (!clean) return false;
+  const words = clean.split(/\s+/);
+  if (words.length !== 1 || clean.length < 2) return false;
+  const keyRaw = clean.toLowerCase();
+  const key = WORD_ALIASES[keyRaw] ?? keyRaw;
+  return Boolean(SINGLE_WORD_OPTIONS[key]);
+}
+
 /**
  * Single-Word Smart Options:
  * When a user types a single word (e.g. "Water", "Movie", "Full"), returns 4 natural,
