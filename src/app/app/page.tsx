@@ -306,6 +306,43 @@ export default function AppPage() {
   const [isExpanding, setIsExpanding] = useState(false);
   const [selectedRole, setSelectedRole] = useState<CallRole | null>(getInitialRole);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(readStoredProfile);
+
+  // Always keep Supabase `profiles` in sync for authenticated users (even if profile was
+  // originally created before cloud sync was enabled) so phone-number FCM push lookup works.
+  useEffect(() => {
+    if (authStatus !== "AUTHENTICATED" || !userProfile) return;
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await sb.auth.getSession();
+        const userId = data.session?.user?.id;
+        if (!userId || cancelled) return;
+        const digits = (userProfile.phone || "").replace(/\D/g, "");
+        const cleanPhone = digits.length > 10 ? digits.slice(-10) : digits;
+        await sb.from("profiles").upsert(
+          {
+            id: userId,
+            display_name: userProfile.name || "VocaBridge User",
+            phone_number: cleanPhone || null,
+            phone_discoverable: cleanPhone.length === 10,
+            app_lang: userProfile.lang === "te" || userProfile.lang === "hi" ? userProfile.lang : "en",
+            caption_lang: userProfile.lang === "te" || userProfile.lang === "hi" ? userProfile.lang : "en",
+            speech_lang: userProfile.lang === "te" || userProfile.lang === "hi" ? userProfile.lang : "en",
+            comm_preference: userProfile.commPreference || "text-first",
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "id" }
+        );
+      } catch {
+        // Ignore transient offline errors
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [authStatus, userProfile]);
   const [screenStack, setScreenStack] = useState<ScreenId[]>(["home"]);
   const currentScreen = screenStack[screenStack.length - 1] ?? "home";
   const currentScreenRef = useRef<ScreenId>(currentScreen);
