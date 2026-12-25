@@ -3,18 +3,28 @@
  * Sends a high-priority Firebase Cloud Messaging (FCM v1) wake-up push
  * so an Android phone rings even when VocaBridge is closed or in the background.
  *
- * Required server env vars (never put these in NEXT_PUBLIC_* or the Android APK):
- *   - NEXT_PUBLIC_SUPABASE_URL
- *   - SUPABASE_SERVICE_ROLE_KEY
- *   - FIREBASE_PROJECT_ID
- *   - FIREBASE_CLIENT_EMAIL
- *   - FIREBASE_PRIVATE_KEY
+ * Includes full CORS headers so the Capacitor Android APK (origin: https://localhost)
+ * can invoke this Vercel endpoint directly.
  */
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+};
+
+function jsonCors(data: unknown, status = 200) {
+  return NextResponse.json(data, { status, headers: CORS_HEADERS });
+}
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+}
 
 function base64Url(input: string | Buffer): string {
   return Buffer.from(input)
@@ -64,13 +74,13 @@ export async function POST(req: Request) {
   const firebasePrivateKey = process.env.FIREBASE_PRIVATE_KEY;
 
   if (!supabaseUrl || !serviceRoleKey || !firebaseProjectId || !firebaseClientEmail || !firebasePrivateKey) {
-    return NextResponse.json(
+    return jsonCors(
       {
         error: "push-not-configured",
         message:
           "Configure Supabase (NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY) and Firebase FCM v1 (FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY) to enable closed-app wake-up calling.",
       },
-      { status: 503 }
+      503
     );
   }
 
@@ -86,7 +96,7 @@ export async function POST(req: Request) {
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "invalid-json" }, { status: 400 });
+    return jsonCors({ error: "invalid-json" }, 400);
   }
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
@@ -109,7 +119,7 @@ export async function POST(req: Request) {
   }
 
   if (!userId) {
-    return NextResponse.json({ error: "recipient-not-found" }, { status: 404 });
+    return jsonCors({ error: "recipient-not-found" }, 404);
   }
 
   const { data: tokens, error: tokErr } = await supabase
@@ -118,7 +128,7 @@ export async function POST(req: Request) {
     .eq("user_id", userId);
 
   if (tokErr || !tokens || tokens.length === 0) {
-    return NextResponse.json({ error: "no-push-token" }, { status: 404 });
+    return jsonCors({ error: "no-push-token" }, 404);
   }
 
   try {
@@ -128,6 +138,13 @@ export async function POST(req: Request) {
     const results = await Promise.all(
       tokens.map(async ({ token }) => {
         const pushType = body.type === "chat_message" ? "chat_message" : "incoming_call";
+        const isMsg = pushType === "chat_message";
+        const callerName = body.callerName ?? "VocaBridge Caller";
+        const title = isMsg ? callerName : "Incoming VocaBridge Call";
+        const notifBody = isMsg
+          ? (body.messageText || "New message on VocaBridge").slice(0, 240)
+          : `${callerName} is calling you`;
+
         const res = await fetch(fcmUrl, {
           method: "POST",
           headers: {
@@ -137,15 +154,27 @@ export async function POST(req: Request) {
           body: JSON.stringify({
             message: {
               token,
-              // High-priority data-only payload guarantees VocaBridgeMessagingService.onMessageReceived()
-              // runs even when the app is killed, rendering WhatsApp-style Answer/Decline or message alerts.
+              // Include BOTH notification + data so Google Play Services guarantees
+              // delivery on killed apps (even on Xiaomi/OnePlus/Vivo/Oppo/Samsung OEMs).
+              notification: {
+                title,
+                body: notifBody,
+              },
               android: {
                 priority: "high",
-                ttl: pushType === "chat_message" ? "3600s" : "30s",
+                ttl: isMsg ? "3600s" : "30s",
+                notification: {
+                  channel_id: isMsg ? "vocabridge_messages" : "vocabridge_calls",
+                  title,
+                  body: notifBody,
+                  sound: "default",
+                  notification_priority: "PRIORITY_MAX",
+                  visibility: "PUBLIC",
+                },
               },
               data: {
                 type: pushType,
-                callerName: body.callerName ?? "VocaBridge Caller",
+                callerName,
                 messageText: (body.messageText ?? "").slice(0, 240),
                 sessionCode: body.sessionCode ?? "",
                 callerPeerId: body.callerPeerId ?? "",
@@ -158,9 +187,9 @@ export async function POST(req: Request) {
     );
 
     const sent = results.filter((r) => r.ok).length;
-    return NextResponse.json({ sent, total: results.length });
+    return jsonCors({ sent, total: results.length }, 200);
   } catch (err) {
     console.error("FCM push error:", err);
-    return NextResponse.json({ error: "fcm-send-failed" }, { status: 502 });
+    return jsonCors({ error: "fcm-send-failed" }, 502);
   }
 }
