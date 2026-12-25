@@ -1,0 +1,299 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── Design tokens ───────────────────────────────────────────────── */
+:root {
+  --font-inter: 'Inter', system-ui, sans-serif;
+  --radius: 0.75rem;
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.08);
+  --shadow-md: 0 4px 16px 0 rgb(0 0 0 / 0.10);
+  --shadow-lg: 0 8px 32px 0 rgb(0 0 0 / 0.14);
+}
+
+/* ── Base reset & body ───────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-family: var(--font-inter);
+  background-color: #ffffff;
+  color: #0b0b0c;
+  min-height: 100dvh;
+}
+
+.dark body {
+  background-color: #0b0b0c;
+  color: #f5f5f7;
+}
+
+/* ── Skip to content (accessibility) ────────────────────────────── */
+.skip-to-content {
+  position: absolute;
+  left: -9999px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  z-index: 9999;
+}
+.skip-to-content:focus {
+  left: 1rem;
+  top: 1rem;
+  width: auto;
+  height: auto;
+  padding: 0.5rem 1rem;
+  background: theme('colors.brand.600');
+  color: white;
+  border-radius: var(--radius);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* ── Reduce motion ───────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ── Utility classes ─────────────────────────────────────────────── */
+@layer utilities {
+  .text-balance { text-wrap: balance; }
+
+  .glass {
+    background: rgba(255,255,255,0.72);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255,255,255,0.3);
+  }
+  .dark .glass {
+    background: rgba(15,31,30,0.72);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+
+  .section-padding { @apply px-5 md:px-6; }
+  .container-max   { @apply max-w-6xl mx-auto px-5 md:px-6; }
+
+  /* Status badge colors */
+  .badge-working { @apply bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300; }
+  .badge-in-dev  { @apply bg-amber-100  text-amber-800  dark:bg-amber-900/40  dark:text-amber-300; }
+  .badge-planned { @apply bg-slate-100  text-slate-600  dark:bg-slate-800      dark:text-slate-400; }
+
+  /* Focus ring */
+  .focus-ring { @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2; }
+
+  /* Scrollbar */
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: theme('colors.brand.300') transparent;
+  }
+}
+
+/* ── Component layer ─────────────────────────────────────────────── */
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center gap-2 px-5 py-2.5 rounded-full
+           bg-[#0b0b0c] hover:bg-neutral-800 active:bg-neutral-900
+           dark:bg-white dark:text-[#0b0b0c] dark:hover:bg-neutral-200
+           text-white font-medium text-sm
+           transition-all duration-150
+           focus-ring shadow-sm;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center gap-2 px-5 py-2.5 rounded-full
+           border border-neutral-200 dark:border-neutral-800
+           bg-white dark:bg-neutral-900/60
+           hover:border-neutral-400 dark:hover:border-neutral-600
+           text-[#0b0b0c] dark:text-neutral-100
+           font-medium text-sm
+           transition-all duration-150
+           focus-ring;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center gap-2 px-3 py-2 rounded-full
+           hover:bg-neutral-100 dark:hover:bg-neutral-800/70
+           text-neutral-700 dark:text-neutral-300
+           font-medium text-sm
+           transition-colors duration-150
+           focus-ring;
+  }
+  .btn-danger {
+    @apply inline-flex items-center gap-2 px-5 py-2.5 rounded-full
+           bg-red-600 hover:bg-red-700
+           text-white font-semibold text-sm
+           transition-colors duration-150
+           focus-ring;
+  }
+
+  .card {
+    @apply rounded-2xl bg-white dark:bg-neutral-900/70
+           border border-neutral-200/80 dark:border-neutral-800
+           transition-all duration-200;
+  }
+  .card-interactive {
+    @apply card hover:border-neutral-300 dark:hover:border-neutral-700 hover:shadow-md;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-brand-200 dark:border-brand-700
+           bg-white dark:bg-brand-900/60
+           px-4 py-3 text-sm
+           placeholder:text-slate-400
+           focus-ring focus:border-brand-500
+           transition-colors;
+  }
+
+  .textarea {
+    @apply input resize-none;
+  }
+
+  /* ── Tesser.sh Architectural Design System (Light + Dark, crisp 0px grid, butter-ivory #F5FBC3 accent) ── */
+  .tesser-surface {
+    background-color: #f6f6f2;
+    color: #141412;
+  }
+  .dark .tesser-surface {
+    background-color: #000000;
+    color: #f0f1e9;
+  }
+  .tesser-muted {
+    color: #5c5c54;
+  }
+  .dark .tesser-muted {
+    color: #a0a196;
+  }
+  .tesser-border {
+    border-color: rgba(20, 20, 18, 0.14);
+  }
+  .dark .tesser-border {
+    border-color: rgba(240, 241, 233, 0.14);
+  }
+  .tesser-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 font-medium text-[15px]
+           transition-colors duration-150 focus-ring;
+    background-color: #141412;
+    color: #f5fbc3;
+    border-radius: 0px;
+  }
+  .tesser-btn-primary:hover {
+    background-color: #262622;
+  }
+  .dark .tesser-btn-primary {
+    background-color: #f5fbc3;
+    color: #000000;
+  }
+  .dark .tesser-btn-primary:hover {
+    background-color: #fbffd6;
+  }
+  .tesser-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 font-medium text-[15px]
+           transition-colors duration-150 focus-ring;
+    color: #141412;
+    border: 1px solid rgba(20, 20, 18, 0.28);
+    border-radius: 0px;
+  }
+  .tesser-btn-secondary:hover {
+    border-color: #141412;
+    background-color: rgba(20, 20, 18, 0.04);
+  }
+  .dark .tesser-btn-secondary {
+    color: #f0f1e9;
+    border: 1px solid #46463e;
+  }
+  .dark .tesser-btn-secondary:hover {
+    border-color: #a0a196;
+    background-color: rgba(240, 241, 233, 0.05);
+  }
+  .tesser-tile {
+    background-color: #e4e4dc;
+  }
+  .dark .tesser-tile {
+    background-color: #161614;
+  }
+  .tesser-tile-dim {
+    background-color: #ecece6;
+  }
+  .dark .tesser-tile-dim {
+    background-color: #0d0d0c;
+  }
+  .tesser-tile-accent {
+    background-color: #e7ee96;
+  }
+  .dark .tesser-tile-accent {
+    background-color: #f5fbc3;
+  }
+
+  /* Giant footer wordmark architectural shimmer + fade effect */
+  @keyframes vb-footer-shimmer {
+    0% { background-position: -120% 0; }
+    100% { background-position: 220% 0; }
+  }
+  .vb-footer-wordmark {
+    background-image: linear-gradient(
+      110deg,
+      rgba(20, 20, 18, 0.08) 20%,
+      rgba(20, 20, 18, 0.28) 45%,
+      rgba(20, 20, 18, 0.08) 70%
+    );
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-mask-image: linear-gradient(to bottom, #000 30%, rgba(0, 0, 0, 0.12) 100%);
+    mask-image: linear-gradient(to bottom, #000 30%, rgba(0, 0, 0, 0.12) 100%);
+    animation: vb-footer-shimmer 7s linear infinite;
+  }
+  .dark .vb-footer-wordmark {
+    background-image: linear-gradient(
+      110deg,
+      rgba(240, 241, 233, 0.08) 20%,
+      rgba(245, 251, 195, 0.42) 48%,
+      rgba(240, 241, 233, 0.08) 75%
+    );
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .vb-footer-wordmark {
+      animation: none !important;
+    }
+  }
+
+  /* ── Native Android App Design System (predominantly white Light mode, sankalp2027 palette) ── */
+  .android-canvas {
+    @apply bg-white dark:bg-[#0D0F12] text-[#0B1D30] dark:text-[#F3F4F6];
+  }
+  .android-bar {
+    @apply bg-white dark:bg-[#14171C] border-b border-[#E5E7EB] dark:border-neutral-800;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .android-nav {
+    @apply bg-white dark:bg-[#14171C] border-t border-[#E5E7EB] dark:border-neutral-800;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .android-group {
+    @apply rounded-xl bg-white dark:bg-[#14171C] border border-[#E5E7EB] dark:border-neutral-800 overflow-hidden divide-y divide-[#E5E7EB] dark:divide-neutral-800;
+  }
+  .android-row {
+    @apply w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-colors active:bg-neutral-50 dark:active:bg-neutral-800/70 focus-ring;
+  }
+  .android-section-label {
+    @apply px-1 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400;
+  }
+  .android-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 rounded-xl bg-[#0B1D30] hover:bg-[#142c47] active:bg-[#081523] dark:bg-teal-600 dark:hover:bg-teal-500 text-white font-semibold text-sm transition-colors focus-ring disabled:opacity-40;
+  }
+  .android-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-2.5 rounded-xl border border-[#E5E7EB] dark:border-neutral-700 bg-white dark:bg-[#14171C] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-[#0B1D30] dark:text-neutral-100 font-semibold text-sm transition-colors focus-ring disabled:opacity-40;
+  }
+}
