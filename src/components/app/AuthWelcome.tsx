@@ -74,15 +74,6 @@ export function AuthWelcome({ onAuthenticated }: Props) {
       setError("Supabase Auth is not configured yet. Use 'Continue as Guest' below or add NEXT_PUBLIC_SUPABASE_URL & ANON_KEY.");
       return;
     }
-    if (typeof window !== "undefined") {
-      const win = window as unknown as { VocaBridgeApp?: unknown; VocaBridgePush?: unknown };
-      if (win.VocaBridgeApp || win.VocaBridgePush) {
-        setError(
-          "Google blocks sign-in inside Android WebViews. Please tap 'Sign In with Email' or 'Create a new account' below — it works directly inside the app and enables closed-app call notifications!"
-        );
-        return;
-      }
-    }
     setLoading(true);
     try {
       // Clear any previous local auth/guest marker so switching accounts starts cleanly
@@ -92,6 +83,38 @@ export function AuthWelcome({ onAuthenticated }: Props) {
       } catch {
         // Ignore
       }
+
+      const win =
+        typeof window !== "undefined"
+          ? (window as unknown as {
+              VocaBridgeApp?: { openExternalAuth?: (url: string) => void };
+              VocaBridgePush?: unknown;
+            })
+          : undefined;
+      const isNativeApk = Boolean(win?.VocaBridgeApp?.openExternalAuth);
+
+      if (isNativeApk) {
+        // Open Google OAuth in the real Android Chrome browser (avoids WebView 403 disallowed_useragent)
+        // and return directly into the APK via the vocabridge://auth-callback deep link.
+        const { data, error: err } = await supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo: "vocabridge://auth-callback",
+            skipBrowserRedirect: true,
+            queryParams: forceAccountPicker ? { prompt: "select_account" } : undefined,
+          },
+        });
+        if (err) {
+          setError(err.message);
+        } else if (data?.url) {
+          win!.VocaBridgeApp!.openExternalAuth!(data.url);
+          setMessage("Complete Google sign-in in your browser — you will return to VocaBridge automatically.");
+        } else {
+          setError("Could not start Google sign-in.");
+        }
+        return;
+      }
+
       const { error: err } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -189,6 +212,15 @@ export function AuthWelcome({ onAuthenticated }: Props) {
                   className="text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 rounded-xl px-3 py-2 font-medium"
                 >
                   {error}
+                </p>
+              )}
+
+              {message && (
+                <p
+                  role="status"
+                  className="text-xs text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 rounded-xl px-3 py-2 font-medium"
+                >
+                  {message}
                 </p>
               )}
 

@@ -70,6 +70,7 @@ public class MainActivity extends BridgeActivity {
         EdgeToEdge.enable(this);
         VocaBridgeMessagingService.ensureCallChannel(this);
         handleCallIntent(getIntent());
+        handleAuthIntent(getIntent());
 
         tts = new TextToSpeech(this, status -> {
             if (isActivityDestroyed) return;
@@ -136,6 +137,20 @@ public class MainActivity extends BridgeActivity {
         super.onNewIntent(intent);
         setIntent(intent);
         handleCallIntent(intent);
+        handleAuthIntent(intent);
+    }
+
+    private volatile String pendingOAuthUrl = null;
+
+    private void handleAuthIntent(Intent intent) {
+        if (intent == null) return;
+        Uri data = intent.getData();
+        if (data == null) return;
+        if ("vocabridge".equals(data.getScheme()) && "auth-callback".equals(data.getHost())) {
+            String fullUrl = data.toString();
+            pendingOAuthUrl = fullUrl;
+            emitToWeb("window.__vbOnOAuthCallback && window.__vbOnOAuthCallback(" + JSONObject.quote(fullUrl) + ")");
+        }
     }
 
     private void handleCallIntent(Intent intent) {
@@ -642,6 +657,26 @@ public class MainActivity extends BridgeActivity {
                     finish();
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void openExternalAuth(String url) {
+            if (url == null || url.trim().isEmpty()) return;
+            runOnUiThread(() -> {
+                try {
+                    Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    browserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(browserIntent);
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String consumePendingOAuthUrl() {
+            String url = pendingOAuthUrl;
+            pendingOAuthUrl = null;
+            return url != null ? url : "";
         }
     }
 }

@@ -166,9 +166,58 @@ export default function AppPage() {
         cleanupPush = registerNativePushListener(session.user.id);
       }
     });
+
+    // Handle deep-link callback returning from Chrome after Google Sign-In on Android APK
+    const win = window as unknown as {
+      __vbOnOAuthCallback?: (url: string) => void;
+      VocaBridgeApp?: { consumePendingOAuthUrl?: () => string };
+    };
+    const handleOAuthCallbackUrl = async (rawUrl: string) => {
+      if (!rawUrl || !sb) return;
+      try {
+        const parsed = new URL(rawUrl);
+        const code = parsed.searchParams.get("code");
+        if (code) {
+          const { data } = await sb.auth.exchangeCodeForSession(code);
+          if (data.session && active) {
+            setAuthEmail(data.session.user.email ?? undefined);
+            setAuthStatus("AUTHENTICATED");
+            cleanupPush?.();
+            cleanupPush = registerNativePushListener(data.session.user.id);
+          }
+          return;
+        }
+        const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ""));
+        const accessToken = hashParams.get("access_token");
+        const refreshToken = hashParams.get("refresh_token");
+        if (accessToken && refreshToken) {
+          const { data } = await sb.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+          if (data.session && active) {
+            setAuthEmail(data.session.user.email ?? undefined);
+            setAuthStatus("AUTHENTICATED");
+            cleanupPush?.();
+            cleanupPush = registerNativePushListener(data.session.user.id);
+          }
+        }
+      } catch {
+        // Ignore malformed callback URLs
+      }
+    };
+    win.__vbOnOAuthCallback = (url: string) => {
+      void handleOAuthCallbackUrl(url);
+    };
+    const pendingOAuth = win.VocaBridgeApp?.consumePendingOAuthUrl?.();
+    if (pendingOAuth) {
+      void handleOAuthCallbackUrl(pendingOAuth);
+    }
+
     return () => {
       active = false;
       cleanupPush?.();
+      win.__vbOnOAuthCallback = undefined;
       sub?.data.subscription.unsubscribe();
     };
   }, []);
