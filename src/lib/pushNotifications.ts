@@ -61,6 +61,24 @@ export function registerNativePushListener(userId: string): () => void {
   };
 }
 
+const DEFAULT_API_BASE = "https://vocabridge-three.vercel.app";
+
+function getPushApiUrl(): string {
+  if (typeof window !== "undefined") {
+    const isNativeApk = Boolean(window.VocaBridgePush);
+    const isStaticExport = process.env.NEXT_PUBLIC_STATIC_EXPORT === "true";
+    const isLocalOrigin = window.location.origin.startsWith("http://localhost") || window.location.origin.startsWith("http://127.0.0.1");
+    if (isNativeApk || isStaticExport || (window.location.protocol === "https:" && window.location.hostname === "localhost")) {
+      const base = (process.env.NEXT_PUBLIC_API_BASE_URL || DEFAULT_API_BASE).replace(/\/$/, "");
+      return `${base}/api/push/call`;
+    }
+    if (!isLocalOrigin && window.location.origin.startsWith("https://")) {
+      return `${window.location.origin}/api/push/call`;
+    }
+  }
+  return "/api/push/call";
+}
+
 export async function sendIncomingCallPush(params: {
   targetUserId?: string;
   targetPhone?: string;
@@ -69,7 +87,7 @@ export async function sendIncomingCallPush(params: {
   callerPeerId: string;
 }): Promise<boolean> {
   try {
-    const res = await fetch("/api/push/call", {
+    const res = await fetch(getPushApiUrl(), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(params),

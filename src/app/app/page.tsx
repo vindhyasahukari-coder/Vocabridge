@@ -23,7 +23,7 @@ import {
   decryptText,
 } from "@/lib/e2ee";
 import { getSupabaseClient } from "@/lib/supabase";
-import { registerNativePushListener } from "@/lib/pushNotifications";
+import { registerNativePushListener, sendIncomingCallPush } from "@/lib/pushNotifications";
 import { CaptionsPanel } from "@/components/app/CaptionsPanel";
 import { SuggestedReplies } from "@/components/app/SuggestedReplies";
 import { ComposePanel } from "@/components/app/ComposePanel";
@@ -1243,6 +1243,12 @@ export default function AppPage() {
               }}
               onCallByPhone={(phone) => {
                 callByPhoneNumber(phone);
+                void sendIncomingCallPush({
+                  targetPhone: phone,
+                  callerName: userProfile?.name || "VocaBridge Caller",
+                  sessionCode: sessionCode ?? "",
+                  callerPeerId: myPeerId ?? "",
+                });
                 navigateTo("active-call");
               }}
               isConnecting={peerState === "connecting"}
@@ -1290,6 +1296,12 @@ export default function AppPage() {
                 }}
                 onCallByPhone={(phone) => {
                   callByPhoneNumber(phone);
+                  void sendIncomingCallPush({
+                    targetPhone: phone,
+                    callerName: userProfile?.name || "VocaBridge Caller",
+                    sessionCode: sessionCode ?? "",
+                    callerPeerId: myPeerId ?? "",
+                  });
                   navigateTo("active-call");
                 }}
                 isConnecting={false}
