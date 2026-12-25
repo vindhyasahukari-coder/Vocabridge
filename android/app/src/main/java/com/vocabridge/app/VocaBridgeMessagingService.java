@@ -22,7 +22,7 @@ import java.util.Map;
  */
 public class VocaBridgeMessagingService extends FirebaseMessagingService {
 
-    public static final String CHANNEL_ID = "vocabridge_calls_v2";
+    public static final String CHANNEL_ID = "vocabridge_calls_v3";
     public static final String MSG_CHANNEL_ID = "vocabridge_messages";
     public static final String PREFS_NAME = "vb_push_prefs";
     public static final String KEY_FCM_TOKEN = "fcm_token";
@@ -41,7 +41,7 @@ public class VocaBridgeMessagingService extends FirebaseMessagingService {
             );
             callChannel.setDescription("High-priority alerts for incoming VocaBridge voice calls");
             callChannel.enableVibration(true);
-            callChannel.setVibrationPattern(new long[]{0, 600, 400, 600, 400, 600});
+            callChannel.setVibrationPattern(new long[]{0, 700, 400, 700, 400, 700, 400, 700, 400, 700, 400, 700, 400, 700, 400, 700});
             callChannel.setLockscreenVisibility(NotificationCompat.VISIBILITY_PUBLIC);
 
             Uri ringtoneUri = Uri.parse("android.resource://" + context.getPackageName() + "/" + R.raw.vb_ringtone);
@@ -148,7 +148,7 @@ public class VocaBridgeMessagingService extends FirebaseMessagingService {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setSound(ringtoneUri)
-            .setVibrate(new long[]{0, 600, 400, 600, 400, 600})
+            .setVibrate(new long[]{0, 700, 400, 700, 400, 700, 400, 700, 400, 700, 400, 700, 400, 700, 400, 700})
             .setAutoCancel(true)
             .setOngoing(true)
             .setContentIntent(fullScreenPending)
