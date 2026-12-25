@@ -6,6 +6,7 @@ const config: CapacitorConfig = {
   webDir: "out",
   server: {
     androidScheme: "https",
+    appStartPath: "/app.html",
   },
   android: {
     allowMixedContent: true,
