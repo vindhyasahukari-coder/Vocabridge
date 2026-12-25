@@ -34,8 +34,17 @@ function base64Url(input: string | Buffer): string {
     .replace(/=+$/, "");
 }
 
+// Cache Google OAuth access token in memory so warm serverless invocations skip
+// the extra round-trip to oauth2.googleapis.com (~400-800 ms faster push delivery).
+let cachedAccessToken: { token: string; expiresAt: number } | null = null;
+
 async function getGoogleAccessToken(clientEmail: string, privateKey: string): Promise<string> {
-  const now = Math.floor(Date.now() / 1000);
+  const nowMs = Date.now();
+  if (cachedAccessToken && nowMs < cachedAccessToken.expiresAt - 60_000) {
+    return cachedAccessToken.token;
+  }
+
+  const now = Math.floor(nowMs / 1000);
   const header = base64Url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claim = base64Url(
     JSON.stringify({
@@ -62,7 +71,11 @@ async function getGoogleAccessToken(clientEmail: string, privateKey: string): Pr
   if (!tokenRes.ok) {
     throw new Error(`OAuth token error: ${tokenRes.status}`);
   }
-  const data = (await tokenRes.json()) as { access_token: string };
+  const data = (await tokenRes.json()) as { access_token: string; expires_in?: number };
+  cachedAccessToken = {
+    token: data.access_token,
+    expiresAt: nowMs + (data.expires_in ?? 3600) * 1000,
+  };
   return data.access_token;
 }
 
