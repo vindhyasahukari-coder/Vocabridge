@@ -559,15 +559,14 @@ public class MainActivity extends BridgeActivity {
                     if (activeRingtone != null && activeRingtone.isPlaying()) {
                         return;
                     }
-                    Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
-                    if (uri == null) {
-                        uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-                    }
-                    if (uri == null) {
-                        uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-                    }
-                    if (uri == null) return;
+                    Uri uri = Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.vb_ringtone);
                     Ringtone ringtone = RingtoneManager.getRingtone(getApplicationContext(), uri);
+                    if (ringtone == null) {
+                        Uri fallbackUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+                        if (fallbackUri != null) {
+                            ringtone = RingtoneManager.getRingtone(getApplicationContext(), fallbackUri);
+                        }
+                    }
                     if (ringtone == null) return;
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                         ringtone.setAudioAttributes(

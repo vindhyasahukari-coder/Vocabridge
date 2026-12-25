@@ -22,7 +22,7 @@ import java.util.Map;
  */
 public class VocaBridgeMessagingService extends FirebaseMessagingService {
 
-    public static final String CHANNEL_ID = "vocabridge_calls";
+    public static final String CHANNEL_ID = "vocabridge_calls_v2";
     public static final String MSG_CHANNEL_ID = "vocabridge_messages";
     public static final String PREFS_NAME = "vb_push_prefs";
     public static final String KEY_FCM_TOKEN = "fcm_token";
@@ -44,14 +44,12 @@ public class VocaBridgeMessagingService extends FirebaseMessagingService {
             callChannel.setVibrationPattern(new long[]{0, 600, 400, 600, 400, 600});
             callChannel.setLockscreenVisibility(NotificationCompat.VISIBILITY_PUBLIC);
 
-            Uri ringtoneUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
-            if (ringtoneUri != null) {
-                AudioAttributes attrs = new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build();
-                callChannel.setSound(ringtoneUri, attrs);
-            }
+            Uri ringtoneUri = Uri.parse("android.resource://" + context.getPackageName() + "/" + R.raw.vb_ringtone);
+            AudioAttributes attrs = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+            callChannel.setSound(ringtoneUri, attrs);
             nm.createNotificationChannel(callChannel);
         }
 
@@ -140,7 +138,7 @@ public class VocaBridgeMessagingService extends FirebaseMessagingService {
         declineIntent.putExtra("vb_call_action", "decline");
         PendingIntent declinePending = PendingIntent.getActivity(this, 102, declineIntent, flags);
 
-        Uri ringtoneUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+        Uri ringtoneUri = Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.vb_ringtone);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)

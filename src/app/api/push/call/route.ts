@@ -177,10 +177,10 @@ export async function POST(req: Request) {
                 priority: "high",
                 ttl: isMsg ? "3600s" : "30s",
                 notification: {
-                  channel_id: isMsg ? "vocabridge_messages" : "vocabridge_calls",
+                  channel_id: isMsg ? "vocabridge_messages" : "vocabridge_calls_v2",
                   title,
                   body: notifBody,
-                  sound: "default",
+                  sound: isMsg ? "default" : "vb_ringtone",
                   notification_priority: "PRIORITY_MAX",
                   visibility: "PUBLIC",
                 },
