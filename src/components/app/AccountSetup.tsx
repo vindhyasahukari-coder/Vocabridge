@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { MessageSquareText, Mic, ArrowRight, ShieldCheck, User, Phone, Layers } from "lucide-react";
 import type { CallRole } from "@/lib/usePeer";
+import { getSupabaseClient } from "@/lib/supabase";
 
 export type CommPreference = "text-first" | "speech-first" | "combined";
 
@@ -32,7 +33,7 @@ export function AccountSetup({ initialProfile, lang, onLangChange, onComplete }:
 
   const activeLang = (lang === "te" || lang === "hi" ? lang : "en") as "en" | "te" | "hi";
 
-  const handleSubmit = (pref: CommPreference) => {
+  const handleSubmit = async (pref: CommPreference) => {
     const chosenRole: CallRole = pref === "speech-first" ? "speaking" : "nonspeaking";
     const cleanName = name.trim() || (chosenRole === "nonspeaking" ? "AAC User" : "Caller");
     const digits = phone.replace(/\D/g, "");
@@ -40,12 +41,41 @@ export function AccountSetup({ initialProfile, lang, onLangChange, onComplete }:
       setError("Please enter a valid 10-digit phone number (or leave blank).");
       return;
     }
+    const cleanPhone = digits.length > 10 ? digits.slice(-10) : digits;
     setError(null);
     setCommPreference(pref);
+
+    // Sync profile to Supabase so phone-number calling & FCM push wake-up can find this user
+    const sb = getSupabaseClient();
+    if (sb) {
+      try {
+        const { data: sessionData } = await sb.auth.getSession();
+        const userId = sessionData.session?.user?.id;
+        if (userId) {
+          await sb.from("profiles").upsert(
+            {
+              id: userId,
+              display_name: cleanName,
+              phone_number: cleanPhone || null,
+              phone_discoverable: cleanPhone.length === 10,
+              app_lang: activeLang,
+              caption_lang: activeLang,
+              speech_lang: activeLang,
+              comm_preference: pref,
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "id" }
+          );
+        }
+      } catch {
+        // Keep local onboarding working even if offline
+      }
+    }
+
     onComplete({
       name: cleanName,
       email: initialProfile?.email,
-      phone: digits.length > 10 ? digits.slice(-10) : digits,
+      phone: cleanPhone,
       role: chosenRole,
       commPreference: pref,
       lang: activeLang,

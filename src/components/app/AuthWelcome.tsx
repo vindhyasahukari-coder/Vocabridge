@@ -74,6 +74,15 @@ export function AuthWelcome({ onAuthenticated }: Props) {
       setError("Supabase Auth is not configured yet. Use 'Continue as Guest' below or add NEXT_PUBLIC_SUPABASE_URL & ANON_KEY.");
       return;
     }
+    if (typeof window !== "undefined") {
+      const win = window as unknown as { VocaBridgeApp?: unknown; VocaBridgePush?: unknown };
+      if (win.VocaBridgeApp || win.VocaBridgePush) {
+        setError(
+          "Google blocks sign-in inside Android WebViews. Please tap 'Sign In with Email' or 'Create a new account' below — it works directly inside the app and enables closed-app call notifications!"
+        );
+        return;
+      }
+    }
     setLoading(true);
     try {
       // Clear any previous local auth/guest marker so switching accounts starts cleanly
